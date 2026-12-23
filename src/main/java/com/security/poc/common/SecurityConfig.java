@@ -69,7 +69,9 @@ public class SecurityConfig {
                     // directly, independent of Spring's CSRF token.
                     "/roadmap/**",
                     // PKI CA-ceremony endpoints are stateless REST (curl/Postman).
-                    "/pki/**"))
+                    "/pki/**",
+                    // wolfPKCS11 token demo: stateless REST (Postman/curl).
+                    "/api/wolfpkcs11/**"))
             .authorizeHttpRequests(auth -> auth
                 // Public: home page, static help, and every intentionally-vulnerable demo.
                 .requestMatchers("/", "/index", "/error", "/h2-console/**").permitAll()

@@ -1,0 +1,81 @@
+{
+  "info": {
+    "name": "wolfPKCS11 - SunPKCS11 token demo",
+    "description": "Tests WolfPkcs11Controller (/api/wolfpkcs11/**). The app MUST run inside WSL (Linux) so libwolfpkcs11.so can load. Token: pqc-poc, PIN 1234. Base URL variable: baseUrl.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" }
+  ],
+  "item": [
+    {
+      "name": "1) Status - token connectivity",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('status is connected', () => pm.expect(j.status).to.eql('connected'));",
+              "pm.test('provider is SunPKCS11-wolfpqc', () => pm.expect(j.provider).to.eql('SunPKCS11-wolfpqc'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/wolfpkcs11/status"
+      }
+    },
+    {
+      "name": "2) EC-256 keygen + sign + verify",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('key algorithm is EC', () => pm.expect(j.keyAlgorithm).to.eql('EC'));",
+              "pm.test('private key is a token handle', () => pm.expect(j.privateKeyClass).to.include('P11'));",
+              "pm.test('signature produced', () => pm.expect(j.signatureBytes).to.be.above(0));",
+              "pm.test('signature verified', () => pm.expect(j.verified).to.eql(true));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/wolfpkcs11/demo/ec"
+      }
+    },
+    {
+      "name": "3) RSA-2048 keygen + sign + verify",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('key algorithm is RSA', () => pm.expect(j.keyAlgorithm).to.eql('RSA'));",
+              "pm.test('signature is 256 bytes (RSA-2048)', () => pm.expect(j.signatureBytes).to.eql(256));",
+              "pm.test('signature verified', () => pm.expect(j.verified).to.eql(true));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/wolfpkcs11/demo/rsa"
+      }
+    }
+  ]
+}
