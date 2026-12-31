@@ -48,7 +48,8 @@ com.security.poc
 ├── a08integrityfailures           Java deserialization  vs  HMAC-signed JSON
 ├── a09loggingfailures             no audit trail  vs  structured audit + alerting
 ├── a10exceptionalconditions       stack-trace leak / fail-open  vs  sanitized fail-closed
-└── clientside                     XSS (reflected + stored) + CSRF, Thymeleaf session demo
+├── clientside                     XSS (reflected + stored) + CSRF, Thymeleaf session demo
+└── hybridpki                      RSA → ML-DSA migration, hybrid certificates, quantum attacks
 ```
 
 ---
@@ -150,6 +151,60 @@ curl "http://localhost:8080/clientside/secure/greet?name=%3Cscript%3Ealert(1)%3C
 # CSRF: secure POST without a token is rejected
 curl -i -X POST "http://localhost:8080/clientside/secure/change-email?email=x@evil.com"  # 403
 ```
+
+---
+
+## Hybrid PKI: migrating from RSA to ML-DSA
+
+Package `com.security.poc.hybridpki`. A user sends a CSR: which certificate do you
+issue, and who can verify it? The lab builds three CA hierarchies, routes CSRs,
+issues certificates, verifies them as old and new clients, and attacks them.
+
+**See everything:** start the app and open <http://localhost:8080/hybrid-pki>. Each
+step shows the decision, every key, signature, extension and OID, what each signature
+covers, the full hex, the PEM and the raw ASN.1. Private keys are never shown.
+
+Without Spring, in the console (PEM files go to `out-hybrid/`):
+
+```bash
+./gradlew hybridPkiDemo
+```
+
+| Keys in the CSR | Issued by | Old software | Quantum-safe |
+|---|---|---|---|
+| RSA | Legacy RSA Sub CA, 90 days | works | no |
+| ML-DSA | PQC Sub CA, 365 days | fails | yes |
+| RSA + ML-DSA | Hybrid Sub CA, 180 days | works | yes, if the client requires ML-DSA |
+
+A hybrid certificate (ITU-T X.509 2019 alternative signature) keeps RSA in the normal
+fields and puts the ML-DSA key and signature in the non-critical extensions
+`2.5.29.72`, `.73` and `.74`.
+
+**Vuln:** `POST /hybrid-pki/vuln/verify` checks ML-DSA only when it is present. An
+attacker who broke RSA leaves it out, and the forged certificate is accepted.
+**Secure:** `POST /hybrid-pki/secure/verify` refuses a certificate without a valid
+ML-DSA signature on every link.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /hybrid-pki/report`, `POST /hybrid-pki/run` | the last run as JSON, or a new run |
+| `GET /hybrid-pki/attacks` | attack results |
+| `POST /hybrid-pki/csr?type=LEGACY_RSA\|PQC\|HYBRID&name=..` | play the user: keys and CSR |
+| `POST /hybrid-pki/csr/submit` (body: PEM) | RA checks, decision, certificate |
+| `POST /hybrid-pki/inspect` (body: PEM) | decode any certificate or CSR |
+| `POST /hybrid-pki/{legacy,vuln,secure}/verify` (body: PEM) | verify as that client |
+
+```bash
+curl -s -X POST "http://localhost:8080/hybrid-pki/csr?type=HYBRID&name=Asha" | jq -r .pem > user.csr
+curl -s -X POST -H "Content-Type: text/plain" --data-binary @user.csr http://localhost:8080/hybrid-pki/csr/submit | jq -r .certificate.pem > user.crt
+curl -s -X POST -H "Content-Type: text/plain" --data-binary @user.crt http://localhost:8080/hybrid-pki/secure/verify | jq .
+```
+
+Postman: `postman/hybridpki/HybridPki.postman_collection.json` (run in order).
+
+Limits: in-memory keys, no CRL/OCSP, HSM or audit log. Common browsers and TLS
+libraries do not check the hybrid extensions, so this fits only where you control the
+verifying software.
 
 ---
 

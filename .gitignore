@@ -22,3 +22,4 @@ Thumbs.db
 # Build/ceremony output
 out/
 out-cross/
+out-hybrid/

@@ -27,10 +27,11 @@ dependencies {
     // Roadmap: Actuator exposure demo (intentionally opened in application.yml).
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
 
-    // PKI: BouncyCastle for X.509 / PKCS#10 (CA ceremony against SoftHSM via SunPKCS11)
-    implementation 'org.bouncycastle:bcprov-jdk18on:1.78.1'
-    implementation 'org.bouncycastle:bcpkix-jdk18on:1.78.1'
-    implementation 'org.bouncycastle:bcutil-jdk18on:1.78.1'
+    // PKI: BouncyCastle for X.509 / PKCS#10 (CA ceremony against SoftHSM via SunPKCS11).
+    // 1.79+ is needed for final ML-DSA (FIPS 204), used by the hybridpki package.
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.87'
+    implementation 'org.bouncycastle:bcpkix-jdk18on:1.87'
+    implementation 'org.bouncycastle:bcutil-jdk18on:1.87'
 
     // A07 / A04 — JWT (demonstrates weak vs strong signing)
     implementation 'io.jsonwebtoken:jjwt-api:0.12.6'
@@ -46,4 +47,13 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform()
+}
+
+// RSA -> ML-DSA migration lab in the console: ./gradlew hybridPkiDemo
+tasks.register('hybridPkiDemo', JavaExec) {
+    group = 'application'
+    description = 'Runs the hybrid PKI lab without Spring and writes PEM files to out-hybrid/'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.security.poc.hybridpki.HybridPkiRunner'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
 }

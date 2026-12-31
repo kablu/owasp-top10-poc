@@ -84,6 +84,14 @@ public class HomeController {
             Actuator exposure (Phase 1/5)
                 VULN   GET  /actuator/env   /actuator/beans   /actuator/mappings
                 SECURE GET  /roadmap/actuator/explain   (secure posture described)
+
+            ----------------------------------------------------------------
+            PKI migration lab: RSA -> ML-DSA (post-quantum), hybrid certificates
+            ----------------------------------------------------------------
+                PAGE   GET  /hybrid-pki                 (open in a browser)
+                JSON   GET  /hybrid-pki/report
+                VULN   POST /hybrid-pki/vuln/verify     (body: certificate PEM)
+                SECURE POST /hybrid-pki/secure/verify   (body: certificate PEM)
             """;
     }
 }
