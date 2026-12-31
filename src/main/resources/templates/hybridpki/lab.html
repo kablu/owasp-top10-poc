@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>RSA to ML-DSA migration lab</title>
+    <style>
+        :root { --ink:#1b2430; --soft:#566273; --line:#d5dbe3; --bg:#f6f7f9; --ok:#0b6b34; --no:#a81224; --main:#8a5a00; --second:#075f86; }
+        * { box-sizing: border-box; }
+        body { font: 16px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg); margin: 0; }
+        main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 64px; }
+        h1 { font-size: 30px; line-height: 1.2; margin: 0 0 8px; }
+        h2 { font-size: 23px; margin: 44px 0 8px; }
+        h3 { font-size: 18px; margin: 0; }
+        p { max-width: 75ch; margin: 6px 0; }
+        .soft { color: var(--soft); }
+        .ok { color: var(--ok); font-weight: 650; }
+        .no { color: var(--no); font-weight: 650; }
+        .main { color: var(--main); font-weight: 650; }
+        .second { color: var(--second); font-weight: 650; }
+        section.step { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin: 14px 0; }
+        .scroll { overflow-x: auto; }
+        table { border-collapse: collapse; width: 100%; margin: 10px 0; background: #fff; font-size: 15px; }
+        th, td { text-align: left; vertical-align: top; padding: 7px 10px; border: 1px solid var(--line); }
+        th { background: #eceff3; }
+        td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+        code, pre { font: 13px/1.45 ui-monospace, Consolas, monospace; }
+        code { overflow-wrap: anywhere; }
+        pre { background: #f1f3f6; border: 1px solid var(--line); border-radius: 6px; padding: 10px; overflow: auto; max-height: 380px; }
+        details { margin: 8px 0; }
+        summary { cursor: pointer; padding: 4px 0; }
+        details.artifact { border-top: 1px solid var(--line); padding-top: 6px; }
+        details details { margin-left: 16px; }
+        ul.checks { list-style: none; padding: 0; margin: 8px 0; }
+        ul.checks li { padding: 2px 0; }
+        button { font: inherit; padding: 8px 16px; border: 1px solid var(--ink); border-radius: 6px; background: var(--ink); color: #fff; cursor: pointer; }
+    </style>
+</head>
+<body>
+<main>
+    <h1>RSA to ML-DSA migration lab</h1>
+    <p>A user sends a CSR. Which certificate do you issue, and who can verify it? Every key, signature,
+       extension and decision below comes from a real run. Open any row to see the raw data.</p>
+    <p class="soft">Run at <span th:text="${report.createdAt()}"></span>, took <span th:text="${report.totalMillis()}"></span> ms.
+       Keys are throwaway and stay in memory. Private keys are never shown.</p>
+    <form method="post" action="/hybrid-pki/page/run"><button type="submit">Run again with new keys</button></form>
+
+    <h2>Result: who accepts what</h2>
+    <p>The attacker has broken RSA and owns the Sub CA's RSA private key, but not its ML-DSA key.</p>
+    <div class="scroll">
+        <table>
+            <thead><tr><th>Certificate</th><th th:each="c : ${clients}" th:text="${c.label()}"></th></tr></thead>
+            <tbody>
+            <tr th:each="a : ${report.attacks()}">
+                <td th:text="${a.name()}"></td>
+                <td th:each="r : ${a.results()}">
+                    <span th:class="${r.accepted() == a.genuine()} ? 'ok' : 'no'"
+                          th:text="${r.accepted() ? 'Accepted' : 'Refused'} + ${r.accepted() == a.genuine() ? '' : ' (wrong)'}"></span>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h2>How the RA picks the Sub CA</h2>
+    <div class="scroll">
+        <table>
+            <thead><tr><th>Keys in the CSR</th><th>Sub CA</th><th>Old software</th><th>Quantum-safe</th></tr></thead>
+            <tbody>
+            <tr><td><span class="main">RSA</span></td><td>Legacy RSA</td><td>Works</td><td class="no">No</td></tr>
+            <tr><td><span class="second">ML-DSA</span></td><td>PQC</td><td>Fails</td><td class="ok">Yes</td></tr>
+            <tr><td><span class="main">RSA</span> + <span class="second">ML-DSA</span></td><td>Hybrid</td><td>Works</td>
+                <td><span class="ok">Yes</span>, if the client makes ML-DSA mandatory</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h2>Inside a hybrid certificate</h2>
+<pre>Certificate
+  issuer, subject, validity
+  subjectPublicKeyInfo          user's RSA key             <span class="main">old and new clients</span>
+  extensions (non-critical)
+    subjectAltPublicKeyInfo     user's ML-DSA key          <span class="second">new clients</span>
+    altSignatureAlgorithm       ML-DSA
+    altSignatureValue           CA's ML-DSA signature      <span class="second">made first</span>
+  signatureValue                CA's RSA signature         <span class="main">made last, covers everything above</span></pre>
+
+    <h2>Every step</h2>
+    <section class="step" th:each="s : ${report.steps()}">
+        <h3><span th:text="${s.number()}"></span>. <span th:text="${s.title()}"></span>
+            <span class="soft" style="font-weight:400" th:text="${'(' + s.millis() + ' ms)'}"></span></h3>
+        <p th:text="${s.what()}"></p>
+        <p class="soft"><strong>Why:</strong> <span th:text="${s.why()}"></span></p>
+        <ul class="checks" th:if="${!s.checks().isEmpty()}" th:insert="~{:: checkItems(${s.checks()})}"></ul>
+        <div th:replace="~{:: results(${s.verifications()})}"></div>
+        <div th:each="n : ${s.artifacts()}"><div th:replace="~{:: artifact(${n})}"></div></div>
+    </section>
+
+    <h2>The attacks in detail</h2>
+    <section class="step" th:each="a : ${report.attacks()}">
+        <h3 th:text="${a.name()}"></h3>
+        <p th:text="${a.description()}"></p>
+        <div th:replace="~{:: results(${a.results()})}"></div>
+        <div th:replace="~{:: artifact(${a.certificate()})}"></div>
+    </section>
+
+    <h2>The cost: size in bytes</h2>
+    <div class="scroll">
+        <table>
+            <thead><tr><th>Hierarchy</th><th class="num">Root</th><th class="num">Sub CA</th><th class="num">User</th><th class="num">CSR</th></tr></thead>
+            <tbody>
+            <tr th:each="z : ${report.sizes()}">
+                <td th:text="${z.hierarchy()}"></td><td class="num" th:text="${z.rootBytes()}"></td>
+                <td class="num" th:text="${z.subBytes()}"></td><td class="num" th:text="${z.userBytes()}"></td>
+                <td class="num" th:text="${z.csrBytes()}"></td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h2>What this lab leaves out</h2>
+    <p>No CRL or OCSP, no HSM, no audit log, and no user identity checks. Common browsers and TLS libraries do not
+       check the hybrid extensions, so use hybrid certificates only where you control the verifying software.</p>
+</main>
+
+<th:block th:if="${false}">
+    <th:block th:fragment="checkItems(checks)">
+        <li th:each="c : ${checks}">
+            <span th:class="${c.passed()} ? 'ok' : 'no'" th:text="${c.passed()} ? '✓' : '✗'"></span>
+            <span th:text="${c.rule()}"></span>: <span class="soft" th:text="${c.detail()}"></span>
+        </li>
+    </th:block>
+
+    <div th:fragment="results(results)" th:remove="tag">
+        <details th:each="r : ${results}">
+            <summary><span th:text="${r.clientLabel()}"></span>:
+                <strong th:text="${r.accepted() ? 'accepted' : 'refused'}"></strong></summary>
+            <ul class="checks" th:insert="~{:: checkItems(${r.checks()})}"></ul>
+        </details>
+    </div>
+
+    <details class="artifact" th:fragment="artifact(n)" th:with="v=${n.view()}">
+        <summary><strong th:text="${n.name()}"></strong>
+            <span class="soft" th:text="${v.subject() + ', ' + v.sizeBytes() + ' bytes'}"></span></summary>
+        <div class="scroll">
+            <table th:if="${v.issuer() != null}">
+                <tr><th>Issuer</th><td th:text="${v.issuer()}"></td></tr>
+                <tr><th>Serial number</th><td><code th:text="${v.serialNumber()}"></code></td></tr>
+                <tr><th>Valid</th><td th:text="${v.notBefore() + ' to ' + v.notAfter()}"></td></tr>
+            </table>
+            <table>
+                <thead><tr><th>Public key</th><th>Algorithm and OID</th><th class="num">Bytes</th><th>Stored in</th><th>SHA-256</th></tr></thead>
+                <tr th:each="k : ${v.publicKeys()}">
+                    <td th:class="${k.role() == 'Main' ? 'main' : 'second'}" th:text="${k.role()}"></td>
+                    <td><span th:text="${k.algorithm()}"></span><br/><code th:text="${k.oid()}"></code></td>
+                    <td class="num" th:text="${k.sizeBytes()}"></td><td th:text="${k.storedIn()}"></td>
+                    <td><code th:text="${k.sha256()}"></code></td>
+                </tr>
+            </table>
+            <table>
+                <thead><tr><th>Signature</th><th>Algorithm and OID</th><th class="num">Bytes</th><th>Stored in</th><th>What it covers</th></tr></thead>
+                <tr th:each="g : ${v.signatures()}">
+                    <td th:class="${g.role() == 'Main' ? 'main' : 'second'}" th:text="${g.role()}"></td>
+                    <td><span th:text="${g.algorithm()}"></span><br/><code th:text="${g.oid()}"></code></td>
+                    <td class="num" th:text="${g.sizeBytes()}"></td><td th:text="${g.storedIn()}"></td>
+                    <td><span th:text="${g.covers() + ' (' + g.signedBytes() + ' bytes)'}"></span><br/>
+                        SHA-256 <code th:text="${g.signedSha256()}"></code></td>
+                </tr>
+            </table>
+            <table th:if="${!v.extensions().isEmpty()}">
+                <thead><tr><th th:text="${v.kind() == 'CSR' ? 'Attribute' : 'Extension'}"></th><th>Critical</th><th>Value</th><th>Meaning</th></tr></thead>
+                <tr th:each="x : ${v.extensions()}">
+                    <td><span th:text="${x.name()}"></span><br/><code th:text="${x.oid()}"></code></td>
+                    <td th:text="${x.critical() ? 'Yes' : 'No'}"></td>
+                    <td><code th:text="${x.value()}"></code></td><td th:text="${x.meaning()}"></td>
+                </tr>
+            </table>
+        </div>
+        <details><summary>Full key and signature bytes (hex)</summary>
+            <th:block th:each="k : ${v.publicKeys()}"><p th:text="${k.role() + ' key, ' + k.algorithm()}"></p>
+                <pre style="white-space:pre-wrap;overflow-wrap:anywhere" th:text="${k.hex()}"></pre></th:block>
+            <th:block th:each="g : ${v.signatures()}"><p th:text="${g.role() + ' signature, ' + g.algorithm()}"></p>
+                <pre style="white-space:pre-wrap;overflow-wrap:anywhere" th:text="${g.hex()}"></pre></th:block>
+        </details>
+        <details><summary>PEM (copy into openssl or the API)</summary><pre th:text="${v.pem()}"></pre></details>
+        <details><summary>Raw ASN.1 tree</summary><pre th:text="${v.asn1()}"></pre></details>
+    </details>
+</th:block>
+</body>
+</html>

@@ -1,0 +1,386 @@
+{
+  "info": {
+    "name": "Hybrid PKI - RSA to ML-DSA migration lab",
+    "description": "Run the requests in order: each one passes its PEM to the next. The same data is shown in the browser at {{baseUrl}}/hybrid-pki.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "csrPem",
+      "value": ""
+    },
+    {
+      "key": "certPem",
+      "value": ""
+    },
+    {
+      "key": "strippedPem",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1) Run the whole lab",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('13 steps', () => pm.expect(j.steps.length).to.eql(13));",
+              "pm.collectionVariables.set('strippedPem', j.attacks[2].certificate.view.pem);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/hybrid-pki/run"
+      }
+    },
+    {
+      "name": "2) User creates a Legacy RSA CSR",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.collectionVariables.set('csrPem', j.pem);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/hybrid-pki/csr?type=LEGACY_RSA&name=Asha"
+      }
+    },
+    {
+      "name": "3) RA picks the Legacy RSA Sub CA",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('issuer', () => pm.expect(j.issuedBy).to.eql('O=PKI Lab,CN=Legacy RSA Sub CA'));",
+              "pm.collectionVariables.set('certPem', j.certificate.pem);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "text/plain"
+          }
+        ],
+        "url": "{{baseUrl}}/hybrid-pki/csr/submit",
+        "body": {
+          "mode": "raw",
+          "raw": "{{csrPem}}"
+        }
+      }
+    },
+    {
+      "name": "4) User creates a PQC CSR",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.collectionVariables.set('csrPem', j.pem);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/hybrid-pki/csr?type=PQC&name=Asha"
+      }
+    },
+    {
+      "name": "5) RA picks the PQC Sub CA",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('issuer', () => pm.expect(j.issuedBy).to.eql('O=PKI Lab,CN=PQC Sub CA'));",
+              "pm.collectionVariables.set('certPem', j.certificate.pem);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "text/plain"
+          }
+        ],
+        "url": "{{baseUrl}}/hybrid-pki/csr/submit",
+        "body": {
+          "mode": "raw",
+          "raw": "{{csrPem}}"
+        }
+      }
+    },
+    {
+      "name": "6) User creates a Hybrid CSR",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.collectionVariables.set('csrPem', j.pem);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/hybrid-pki/csr?type=HYBRID&name=Asha"
+      }
+    },
+    {
+      "name": "7) RA picks the Hybrid Sub CA",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('issuer', () => pm.expect(j.issuedBy).to.eql('O=PKI Lab,CN=Hybrid Sub CA'));",
+              "pm.collectionVariables.set('certPem', j.certificate.pem);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "text/plain"
+          }
+        ],
+        "url": "{{baseUrl}}/hybrid-pki/csr/submit",
+        "body": {
+          "mode": "raw",
+          "raw": "{{csrPem}}"
+        }
+      }
+    },
+    {
+      "name": "8) Inspect the hybrid certificate",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('two public keys', () => pm.expect(j.publicKeys.length).to.eql(2));",
+              "pm.test('two signatures', () => pm.expect(j.signatures.length).to.eql(2));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "text/plain"
+          }
+        ],
+        "url": "{{baseUrl}}/hybrid-pki/inspect",
+        "body": {
+          "mode": "raw",
+          "raw": "{{certPem}}"
+        }
+      }
+    },
+    {
+      "name": "9) Hybrid certificate, old client",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('accepted = true', () => pm.expect(j.accepted).to.eql(true));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "text/plain"
+          }
+        ],
+        "url": "{{baseUrl}}/hybrid-pki/legacy/verify",
+        "body": {
+          "mode": "raw",
+          "raw": "{{certPem}}"
+        }
+      }
+    },
+    {
+      "name": "10) Hybrid certificate, SECURE client",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('accepted = true', () => pm.expect(j.accepted).to.eql(true));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "text/plain"
+          }
+        ],
+        "url": "{{baseUrl}}/hybrid-pki/secure/verify",
+        "body": {
+          "mode": "raw",
+          "raw": "{{certPem}}"
+        }
+      }
+    },
+    {
+      "name": "11) Forged certificate, old client is fooled",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('accepted = true', () => pm.expect(j.accepted).to.eql(true));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "text/plain"
+          }
+        ],
+        "url": "{{baseUrl}}/hybrid-pki/legacy/verify",
+        "body": {
+          "mode": "raw",
+          "raw": "{{strippedPem}}"
+        }
+      }
+    },
+    {
+      "name": "12) Forged certificate, VULN client is fooled",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('accepted = true', () => pm.expect(j.accepted).to.eql(true));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "text/plain"
+          }
+        ],
+        "url": "{{baseUrl}}/hybrid-pki/vuln/verify",
+        "body": {
+          "mode": "raw",
+          "raw": "{{strippedPem}}"
+        }
+      }
+    },
+    {
+      "name": "13) Forged certificate, SECURE client refuses",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('accepted = false', () => pm.expect(j.accepted).to.eql(false));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "text/plain"
+          }
+        ],
+        "url": "{{baseUrl}}/hybrid-pki/secure/verify",
+        "body": {
+          "mode": "raw",
+          "raw": "{{strippedPem}}"
+        }
+      }
+    }
+  ]
+}

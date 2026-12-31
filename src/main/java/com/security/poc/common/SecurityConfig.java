@@ -70,6 +70,8 @@ public class SecurityConfig {
                     "/roadmap/**",
                     // PKI CA-ceremony endpoints are stateless REST (curl/Postman).
                     "/pki/**",
+                    // RSA -> ML-DSA migration lab: stateless REST + one public page.
+                    "/hybrid-pki/**",
                     // wolfPKCS11 token demo: stateless REST (Postman/curl).
                     "/api/wolfpkcs11/**"))
             .authorizeHttpRequests(auth -> auth
@@ -93,6 +95,8 @@ public class SecurityConfig {
                 .requestMatchers("/roadmap/**").permitAll()
                 // PKI CA-ceremony endpoints: public in the lab (HSM-backed).
                 .requestMatchers("/pki/**").permitAll()
+                // RSA -> ML-DSA migration lab: public, throwaway in-memory keys.
+                .requestMatchers("/hybrid-pki", "/hybrid-pki/**").permitAll()
                 // Actuator is left WIDE OPEN on purpose (roadmap actuator-exposure
                 // demo). The secure posture — ADMIN-gated, separate port, minimal
                 // exposure — is documented in ActuatorSecurityNotes. Never do this
