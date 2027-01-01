@@ -92,6 +92,14 @@ public class HomeController {
                 JSON   GET  /hybrid-pki/report
                 VULN   POST /hybrid-pki/vuln/verify     (body: certificate PEM)
                 SECURE POST /hybrid-pki/secure/verify   (body: certificate PEM)
+
+            ----------------------------------------------------------------
+            WebAuthn / passkey demo (W3C Web Authentication; open in a browser)
+            ----------------------------------------------------------------
+                PAGE   GET  /webauthn                        (register + login with a passkey)
+                API    POST /webauthn/register/start|finish
+                SECURE POST /webauthn/secure/login/start|finish  (fresh challenge, no replay)
+                VULN   POST /webauthn/vuln/login/start|finish    (fixed challenge, replayable)
             """;
     }
 }
