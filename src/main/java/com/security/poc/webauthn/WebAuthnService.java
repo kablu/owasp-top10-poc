@@ -198,10 +198,14 @@ public class WebAuthnService {
         com.fasterxml.jackson.databind.node.ArrayNode arr =
                 com.fasterxml.jackson.databind.json.JsonMapper.builder().build().createArrayNode();
         for (InMemoryCredentialStore.StoredCredential c : store.forUsername(username)) {
-            arr.addObject()
-                    .put("credentialId", c.credentialId().getBase64Url())
-                    .put("signatureCount", c.signatureCount())
-                    .put("createdAt", c.createdAt());
+            com.fasterxml.jackson.databind.node.ObjectNode node = arr.addObject();
+            node.put("credentialId", c.credentialId().getBase64Url());
+            node.put("signatureCount", c.signatureCount());
+            node.put("createdAt", c.createdAt());
+            // Decode the stored COSE_Key (RFC 9052 / CBOR RFC 8949) into readable fields.
+            node.set("coseKey", com.fasterxml.jackson.databind.json.JsonMapper.builder().build()
+                    .valueToTree(CoseKey.decode(c.credential().getPublicKeyCose())));
+            node.put("coseKeyBase64Url", c.credential().getPublicKeyCose().getBase64Url());
         }
         return arr;
     }

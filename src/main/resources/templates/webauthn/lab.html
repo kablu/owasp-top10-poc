@@ -46,6 +46,11 @@
     </div>
   </div>
 
+  <h2>Registered passkey (decoded COSE_Key)</h2>
+  <p class="soft">The public key the server stored, decoded from its COSE (RFC 9052) / CBOR
+     (RFC 8949) bytes. Register a passkey to populate this.</p>
+  <pre id="cose">No passkey yet.</pre>
+
   <h2>Log</h2>
   <pre id="log">Ready.</pre>
 
@@ -105,7 +110,27 @@ async function register(){
     const cred = await navigator.credentials.create({ publicKey: toCreateOptions(start.json) });
     const fin = await post(`/webauthn/register/finish?username=${user()}`, regToJson(cred));
     log(fin.status===200 ? "Registered passkey:" : "Register failed:", fin.json);
+    if (fin.status===200) await showCose();
   }catch(e){ log("Register error:", ""+e); }
+}
+
+async function showCose(){
+  const r = await fetch(`/webauthn/credentials?username=${user()}`);
+  const list = await r.json();
+  const el = document.getElementById('cose');
+  if (!Array.isArray(list) || list.length===0){ el.textContent = "No passkey yet."; return; }
+  el.textContent = list.map((c,i) => {
+    const k = c.coseKey || {};
+    return `Passkey #${i+1}\n`
+      + `  credentialId : ${c.credentialId}\n`
+      + `  key type     : ${k.ktyName ?? k.kty}\n`
+      + `  algorithm    : ${k.algName ?? '(none)'}\n`
+      + (k.crvName ? `  curve        : ${k.crvName}\n` : '')
+      + (k.coordinateBytes ? `  EC X/Y       : ${k.coordinateBytes} bytes each\n` : '')
+      + (k.modulusBits ? `  RSA modulus  : ${k.modulusBits} bits\n` : '')
+      + `  signature ctr: ${c.signatureCount}\n`
+      + `  COSE (b64url): ${c.coseKeyBase64Url}`;
+  }).join("\n\n");
 }
 
 async function doLogin(kind){
@@ -130,7 +155,7 @@ async function replayVuln(){
   const fin = await post(`/webauthn/vuln/login/finish?username=${user()}`, lastVulnAssertion);
   log(fin.status===200 ? "REPLAY ACCEPTED on vuln (the vulnerability):" : "Replay rejected on vuln:", fin.json);
 }
-async function reset(){ const r = await post('/webauthn/reset'); lastVulnAssertion=lastSecureAssertion=null; log("Reset:", r.json); }
+async function reset(){ const r = await post('/webauthn/reset'); lastVulnAssertion=lastSecureAssertion=null; document.getElementById('cose').textContent="No passkey yet."; log("Reset:", r.json); }
 </script>
 </body>
 </html>

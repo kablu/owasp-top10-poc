@@ -41,6 +41,8 @@ dependencies {
     // WebAuthn / passkeys demo (W3C Web Authentication; COSE RFC 9052, CBOR RFC 8949).
     // Yubico java-webauthn-server performs the spec's registration/assertion verification.
     implementation 'com.yubico:webauthn-server-core:2.10.1'
+    // COSE_Key CBOR decoding for the passkey demo UI (transitive via yubico, made explicit).
+    implementation 'com.upokecenter:cbor:4.5.6'
 
     runtimeOnly 'com.h2database:h2'
 
