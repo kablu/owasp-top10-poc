@@ -1,0 +1,51 @@
+{
+  "info": {
+    "name": "OWASP PoC - WebAuthn / Passkey (WSTG-ATHN-12)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "WebAuthn ceremony endpoints. register/finish and */login/finish need a real credential payload produced by a browser authenticator (see docs/webauthn-demo.md); the start and reset calls work directly from Postman."
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "username", "value": "asha" }
+  ],
+  "item": [
+    {
+      "name": "register/start",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/webauthn/register/start?username={{username}}",
+        "description": "Returns PublicKeyCredentialCreationOptions for navigator.credentials.create()."
+      }
+    },
+    {
+      "name": "secure login/start",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/webauthn/secure/login/start?username={{username}}",
+        "description": "Fresh random challenge, stored to be consumed exactly once."
+      }
+    },
+    {
+      "name": "vuln login/start",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/webauthn/vuln/login/start?username={{username}}",
+        "description": "Fixed challenge, never consumed -> a captured assertion can be replayed."
+      }
+    },
+    {
+      "name": "credentials (list public keys)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/webauthn/credentials?username={{username}}"
+      }
+    },
+    {
+      "name": "reset store",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/webauthn/reset"
+      }
+    }
+  ]
+}
